@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Kupní smlouva · F&amp;V Kicks</title>
+<style>
+  :root { --bg:#f4f4f5; --card:#fff; --ink:#18181b; --muted:#71717a; --line:#e4e4e7; --border:#d4d4d8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:36rem; margin:0 auto; padding:2rem 1rem 3rem; }
+  .card { background:var(--card); border-radius:1rem; padding:1rem; margin-top:1.25rem; }
+  .eyebrow { font-size:.75rem; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+  h1 { font-size:1.5rem; margin:.25rem 0 0; }
+  .muted { color:var(--muted); font-size:.875rem; }
+  .item { display:flex; gap:.75rem; padding:.5rem 0; border-bottom:1px solid #f4f4f5; }
+  .item:last-child { border-bottom:0; }
+  .item .name { flex:1; font-weight:500; }
+  .total { display:flex; justify-content:space-between; border-top:1px solid var(--line); padding-top:.75rem; margin-top:.25rem; }
+  .total b { font-size:1.125rem; }
+  input[type=text], input[type=email], input[type=tel] { width:100%; border:1px solid var(--border); border-radius:.75rem; padding:.65rem .75rem; font:inherit; margin-top:.6rem; background:#fff; color:var(--ink); }
+  input:focus { outline:none; border-color:var(--ink); }
+  ul { padding-left:1.25rem; font-size:.875rem; color:#3f3f46; }
+  canvas { width:100%; height:11rem; border:1px solid var(--border); border-radius:.75rem; background:#fff; touch-action:none; display:block; }
+  .row { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); margin-top:.25rem; }
+  .row button { background:none; border:0; color:var(--muted); text-decoration:underline; font:inherit; cursor:pointer; padding:0; }
+  label.consent { display:flex; gap:.5rem; align-items:flex-start; font-size:.875rem; color:#3f3f46; margin-top:.75rem; }
+  label.consent input { width:1rem; height:1rem; margin-top:.2rem; }
+  .err { background:#fef2f2; color:#b91c1c; border-radius:.75rem; padding:.5rem .75rem; font-size:.875rem; margin-top:1rem; }
+  .submit { width:100%; margin-top:1rem; border:0; border-radius:.75rem; background:var(--ink); color:#fff; font:600 1rem system-ui,sans-serif; padding:.85rem; cursor:pointer; }
+  .submit:disabled { opacity:.6; }
+  .center { text-align:center; }
+  .ok { width:3rem; height:3rem; border-radius:50%; background:#d1fae5; color:#047857; display:flex; align-items:center; justify-content:center; margin:0 auto .5rem; font-size:1.5rem; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main id="app"><p class="center muted" style="padding-top:5rem">Načítám…</p></main>
+<script>
+// Public signing page for F&V Kicks purchase contracts (kupky). Static, no data
+// of its own: it reads and signs one contract by the secret code in the link
+// (#code) through the app's kupkaPublic function. Nothing else is reachable.
+const API = 'https://kicks-vault-base.base44.app/functions/kupkaPublic';
+const token = (location.hash.slice(1) || new URLSearchParams(location.search).get('t') || '').trim();
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`;
+
+async function call(payload) {
+  // text/plain keeps it a simple cross-origin request (no preflight).
+  const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(payload) });
+  return res.json().catch(() => ({ error: 'Něco se pokazilo, zkus to prosím znovu.' }));
+}
+const message = (title, text = '') => { app.innerHTML = `<div class="card center"><h1 style="font-size:1.125rem">${esc(title)}</h1>${text ? `<p class="muted">${esc(text)}</p>` : ''}</div>`; };
+
+function render(c) {
+  const pieces = c.items.reduce((s, i) => s + (i.quantity || 0), 0);
+  app.innerHTML = `
+    <div>
+      <div class="eyebrow">Kupní smlouva ${esc(c.number)}</div>
+      <h1>Výkup zboží</h1>
+      <p class="muted">Kupující: ${esc(c.buyer.name)}, IČO ${esc(c.buyer.ico)}, ${esc(c.buyer.address)}</p>
+    </div>
+    <div class="card">
+      ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">Velikost ${esc(i.size || '—')} · ${esc(i.quantity)} ks</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
+      <div class="total"><span class="muted">Celkem ${pieces} ks</span><b>${czk(c.total)}</b></div>
+    </div>
+    <form id="f" novalidate>
+      <div class="card">
+        <b>Prodávající</b>
+        <input type="text" name="name" placeholder="Jméno a příjmení" autocomplete="name">
+        <input type="text" name="id_number" placeholder="Číslo občanky nebo pasu">
+        <input type="text" name="address" placeholder="Adresa (ulice, město, PSČ)" autocomplete="street-address">
+        <input type="text" name="account" placeholder="Číslo účtu (123456789/0800 nebo IBAN)">
+        <input type="email" name="email" placeholder="E-mail (nepovinné)" autocomplete="email">
+        <input type="tel" name="phone" placeholder="Telefon (nepovinné)" autocomplete="tel">
+      </div>
+      <div class="card">
+        <b>Prodávající svým podpisem potvrzuje</b>
+        <ul>${c.declarations.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
+        <canvas id="sig"></canvas>
+        <div class="row"><span>Podepiš se prstem do rámečku</span><button type="button" id="clear">Smazat podpis</button></div>
+        <label class="consent"><input type="checkbox" id="consent"><span>Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.</span></label>
+      </div>
+      <div id="err" class="err hidden"></div>
+      <button class="submit" id="go" type="submit">Podepsat smlouvu</button>
+      <p class="muted center" style="font-size:.75rem">Údaje slouží jen pro tuto smlouvu a účetnictví kupujícího.</p>
+    </form>`;
+
+  // Signature pad
+  const canvas = document.getElementById('sig');
+  const dpr = window.devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect();
+  canvas.width = r.width * dpr; canvas.height = r.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr); ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  let drawing = false, ink = 0;
+  const pos = (e) => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  canvas.addEventListener('pointerdown', (e) => { e.preventDefault(); canvas.setPointerCapture(e.pointerId); drawing = true; ctx.beginPath(); ctx.moveTo(...pos(e)); });
+  canvas.addEventListener('pointermove', (e) => { if (!drawing) return; ctx.lineTo(...pos(e)); ctx.stroke(); ink += 1; });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => canvas.addEventListener(t, () => { drawing = false; }));
+  document.getElementById('clear').onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); ink = 0; };
+
+  const err = document.getElementById('err');
+  const showErr = (t) => { err.textContent = t; err.classList.toggle('hidden', !t); };
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault();
+    showErr('');
+    const form = new FormData(e.target);
+    const seller = Object.fromEntries(['name', 'id_number', 'address', 'account', 'email', 'phone'].map((k) => [k, String(form.get(k) || '')]));
+    if (ink < 15) return showErr('Chybí podpis.');
+    if (!document.getElementById('consent').checked) return showErr('Potvrď souhlas se smlouvou.');
+    const btn = document.getElementById('go');
+    btn.disabled = true; btn.textContent = 'Podepisuji…';
+    try {
+      const res = await call({ action: 'sign', token, seller, signature: canvas.toDataURL('image/png'), consent: true });
+      if (res.error) { showErr(res.error); return; }
+      app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">Podepsáno, díky!</h1><p class="muted">Kupní smlouva ${esc(c.number)} je uzavřená. Peníze ti pošleme na účet ${esc(seller.account)}.</p></div>`;
+    } catch { showErr('Nepodařilo se spojit, zkus to prosím znovu.'); }
+    finally { btn.disabled = false; btn.textContent = 'Podepsat smlouvu'; }
+  };
+}
+
+(async () => {
+  if (!/^[a-f0-9]{40,64}$/.test(token)) return message('Odkaz neplatí.');
+  try {
+    const r = await call({ action: 'get', token });
+    if (!r.contract) return message(r.error || 'Odkaz neplatí.');
+    if (r.error) return message(r.error);
+    render(r.contract);
+  } catch { message('Nepodařilo se načíst smlouvu.', 'Zkontroluj připojení a zkus to znovu.'); }
+})();
+</script>
+</body>
+</html>
