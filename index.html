@@ -47,7 +47,8 @@ const API = 'https://kicks-vault-base.base44.app/functions/kupkaPublic';
 const token = location.hash.slice(1).trim();
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} ${T === TEXT.en ? 'CZK' : 'Kč'}`;
+let CUR = 'CZK';
+const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} ${CUR === 'EUR' ? '€' : T === TEXT.en ? 'CZK' : 'Kč'}`;
 // Page texts; the contract decides the language (cs default, en).
 const TEXT = {
   cs: {
@@ -160,6 +161,7 @@ function render(c) {
   try {
     const r = await call({ action: 'get', token });
     if (r.contract?.lang === 'en') { T = TEXT.en; document.documentElement.lang = 'en'; document.title = 'Purchase contract · F&V Kicks'; }
+    if (r.contract?.currency === 'EUR') CUR = 'EUR';
     if (!r.contract) return message(r.error || `${TEXT.cs.invalid} / ${TEXT.en.invalid}`);
     if (r.error) return message(r.error);
     render(r.contract);
