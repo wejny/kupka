@@ -53,7 +53,7 @@ const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDi
 const TEXT = {
   cs: {
     title: 'Kupní smlouva', heading: 'Výkup zboží', buyer: 'Kupující', ico: 'IČO', account: 'Číslo účtu', size: 'Velikost', pcs: 'ks', total: 'Celkem',
-    seller: 'Prodávající', name: 'Jméno a příjmení', id: 'Číslo občanky nebo pasu', street: 'Ulice a číslo popisné', city: 'Město', zip: 'PSČ',
+    seller: 'Prodávající', name: 'Jméno a příjmení', id: 'Číslo občanky (9 číslic) nebo pasu (8 číslic)', street: 'Ulice a číslo popisné', city: 'Město', zip: 'PSČ',
     sellerAccount: 'Číslo účtu (123456789/0800 nebo IBAN)', email: 'E-mail', phone: 'Telefon',
     confirms: 'Prodávající svým podpisem potvrzuje', signHint: 'Podepiš se prstem do rámečku', clear: 'Smazat podpis',
     consent: 'Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.', submit: 'Podepsat smlouvu', signing: 'Podepisuji…',
@@ -104,7 +104,7 @@ function render(c) {
       <div class="card">
         <b>${T.seller}</b>
         <input type="text" name="name" placeholder="${T.name}" autocomplete="name">
-        <input type="text" name="id_number" placeholder="${T.id}">
+        <input type="text" name="id_number" placeholder="${T.id}" inputmode="${T === TEXT.en ? 'text' : 'numeric'}">
         <input type="text" name="street" placeholder="${T.street}" autocomplete="address-line1">
         <input type="text" name="city" placeholder="${T.city}" autocomplete="address-level2">
         <input type="text" name="zip" placeholder="${T.zip}" autocomplete="postal-code" inputmode="${T === TEXT.en ? 'text' : 'numeric'}">
