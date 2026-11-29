@@ -97,7 +97,7 @@ function render(c) {
       ${c.buyer.account ? `<div class="muted">${T.account} ${esc(c.buyer.account)}</div>` : ''}
     </div>
     <div class="card">
-      ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">${T.size} ${esc(i.size || '—')} · ${esc(i.quantity)} ${T.pcs}</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
+      ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">${T.size} ${esc(i.size || '—')} · ${esc(i.quantity)} ${T.pcs}${i.unit_price != null && i.quantity > 1 ? ` × ${czk(i.unit_price)}` : ''}</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
       <div class="total"><span class="muted">${T.total} ${pieces} ${T.pcs}</span><b>${czk(c.total)}</b></div>
     </div>
     <form id="f" novalidate>
