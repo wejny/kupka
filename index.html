@@ -62,7 +62,13 @@ function render(c) {
     <div>
       <div class="eyebrow">Kupní smlouva ${esc(c.number)}</div>
       <h1>Výkup zboží</h1>
-      <p class="muted">Kupující: ${esc(c.buyer.name)}, IČO ${esc(c.buyer.ico)}, ${esc(c.buyer.address)}</p>
+    </div>
+    <div class="card">
+      <b>Kupující</b>
+      <div style="margin-top:.4rem">${esc(c.buyer.name)}</div>
+      <div class="muted">IČO ${esc(c.buyer.ico)}</div>
+      <div class="muted">${esc(c.buyer.street || '')}</div>
+      <div class="muted">${esc(c.buyer.city || c.buyer.address)}</div>
     </div>
     <div class="card">
       ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">Velikost ${esc(i.size || '—')} · ${esc(i.quantity)} ks</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
@@ -75,8 +81,8 @@ function render(c) {
         <input type="text" name="id_number" placeholder="Číslo občanky nebo pasu">
         <input type="text" name="address" placeholder="Adresa (ulice, město, PSČ)" autocomplete="street-address">
         <input type="text" name="account" placeholder="Číslo účtu (123456789/0800 nebo IBAN)">
-        <input type="email" name="email" placeholder="E-mail (nepovinné)" autocomplete="email">
-        <input type="tel" name="phone" placeholder="Telefon (nepovinné)" autocomplete="tel">
+        <input type="email" name="email" placeholder="E-mail" autocomplete="email">
+        <input type="tel" name="phone" placeholder="Telefon" autocomplete="tel">
       </div>
       <div class="card">
         <b>Prodávající svým podpisem potvrzuje</b>
