@@ -53,7 +53,7 @@ const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDi
 const TEXT = {
   cs: {
     title: 'Kupní smlouva', heading: 'Výkup zboží', buyer: 'Kupující', ico: 'IČO', account: 'Číslo účtu', size: 'Velikost', pcs: 'ks', total: 'Celkem',
-    seller: 'Prodávající', name: 'Jméno a příjmení', id: 'Číslo občanky nebo pasu', address: 'Adresa (ulice, město, PSČ)',
+    seller: 'Prodávající', name: 'Jméno a příjmení', id: 'Číslo občanky nebo pasu', street: 'Ulice a číslo popisné', city: 'Město', zip: 'PSČ',
     sellerAccount: 'Číslo účtu (123456789/0800 nebo IBAN)', email: 'E-mail', phone: 'Telefon',
     confirms: 'Prodávající svým podpisem potvrzuje', signHint: 'Podepiš se prstem do rámečku', clear: 'Smazat podpis',
     consent: 'Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.', submit: 'Podepsat smlouvu', signing: 'Podepisuji…',
@@ -63,7 +63,7 @@ const TEXT = {
   },
   en: {
     title: 'Purchase Contract', heading: 'Purchase of goods', buyer: 'Buyer', ico: 'IČO:', account: 'Bank account', size: 'Size', pcs: 'pcs', total: 'Total',
-    seller: 'Seller', name: 'Full name', id: 'ID card or passport number', address: 'Address (street, city, postcode, country)',
+    seller: 'Seller', name: 'Full name', id: 'ID card or passport number', street: 'Street and house number', city: 'City', zip: 'ZIP / postcode', country: 'Country',
     sellerAccount: 'Bank account (IBAN)', email: 'E-mail', phone: 'Phone',
     confirms: 'By signing, the seller confirms', signHint: 'Sign with your finger in the box', clear: 'Clear signature',
     consent: 'I agree with the purchase contract and sell the goods listed for the price stated.', submit: 'Sign the contract', signing: 'Signing…',
@@ -105,7 +105,10 @@ function render(c) {
         <b>${T.seller}</b>
         <input type="text" name="name" placeholder="${T.name}" autocomplete="name">
         <input type="text" name="id_number" placeholder="${T.id}">
-        <input type="text" name="address" placeholder="${T.address}" autocomplete="street-address">
+        <input type="text" name="street" placeholder="${T.street}" autocomplete="address-line1">
+        <input type="text" name="city" placeholder="${T.city}" autocomplete="address-level2">
+        <input type="text" name="zip" placeholder="${T.zip}" autocomplete="postal-code" inputmode="${T === TEXT.en ? 'text' : 'numeric'}">
+        ${T === TEXT.en ? `<input type="text" name="country" placeholder="${T.country}" autocomplete="country-name">` : ''}
         <input type="text" name="account" placeholder="${T.sellerAccount}">
         <input type="email" name="email" placeholder="${T.email}" autocomplete="email">
         <input type="tel" name="phone" placeholder="${T.phone}" autocomplete="tel">
@@ -142,7 +145,9 @@ function render(c) {
     e.preventDefault();
     showErr('');
     const form = new FormData(e.target);
-    const seller = Object.fromEntries(['name', 'id_number', 'address', 'account', 'email', 'phone'].map((k) => [k, String(form.get(k) || '')]));
+    const seller = Object.fromEntries(['name', 'id_number', 'street', 'city', 'zip', ...(T === TEXT.en ? ['country'] : []), 'account', 'email', 'phone'].map((k) => [k, String(form.get(k) || '')]));
+    // One-line copy too, for app versions that still read a single address.
+    seller.address = [seller.street, [seller.zip, seller.city].filter(Boolean).join(' '), seller.country].filter(Boolean).join(', ');
     if (ink < 15) return showErr(T.noSig);
     if (!document.getElementById('consent').checked) return showErr(T.noConsent);
     const btn = document.getElementById('go');
