@@ -43,7 +43,8 @@
 // of its own: it reads and signs one contract by the secret code in the link
 // (#code) through the app's kupkaPublic function. Nothing else is reachable.
 const API = 'https://kicks-vault-base.base44.app/functions/kupkaPublic';
-const token = (location.hash.slice(1) || new URLSearchParams(location.search).get('t') || '').trim();
+// Only from #: the part after # never leaves the browser (no server logs).
+const token = location.hash.slice(1).trim();
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`;
