@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-<main id="app"><p class="center muted" style="padding-top:5rem">Načítám…</p></main>
+<main id="app"><p class="center muted" style="padding-top:5rem">Načítám… / Loading…</p></main>
 <script>
 // Public signing page for F&V Kicks purchase contracts (kupky). Static, no data
 // of its own: it reads and signs one contract by the secret code in the link
@@ -47,12 +47,36 @@ const API = 'https://kicks-vault-base.base44.app/functions/kupkaPublic';
 const token = location.hash.slice(1).trim();
 const app = document.getElementById('app');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} Kč`;
+const czk = (n) => `${Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} ${T === TEXT.en ? 'CZK' : 'Kč'}`;
+// Page texts; the contract decides the language (cs default, en).
+const TEXT = {
+  cs: {
+    title: 'Kupní smlouva', heading: 'Výkup zboží', buyer: 'Kupující', ico: 'IČO', account: 'Číslo účtu', size: 'Velikost', pcs: 'ks', total: 'Celkem',
+    seller: 'Prodávající', name: 'Jméno a příjmení', id: 'Číslo občanky nebo pasu', address: 'Adresa (ulice, město, PSČ)',
+    sellerAccount: 'Číslo účtu (123456789/0800 nebo IBAN)', email: 'E-mail', phone: 'Telefon',
+    confirms: 'Prodávající svým podpisem potvrzuje', signHint: 'Podepiš se prstem do rámečku', clear: 'Smazat podpis',
+    consent: 'Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.', submit: 'Podepsat smlouvu', signing: 'Podepisuji…',
+    privacy: 'Údaje slouží jen pro tuto smlouvu a účetnictví kupujícího.', noSig: 'Chybí podpis.', noConsent: 'Potvrď souhlas se smlouvou.',
+    done: 'Podepsáno, díky!', doneText: (n, acc) => `Kupní smlouva ${n} je uzavřená. Peníze ti pošleme na účet ${acc}.`,
+    offline: 'Nepodařilo se spojit, zkus to prosím znovu.', invalid: 'Odkaz neplatí.', loadFail: 'Nepodařilo se načíst smlouvu.', loadHint: 'Zkontroluj připojení a zkus to znovu.',
+  },
+  en: {
+    title: 'Purchase Contract', heading: 'Purchase of goods', buyer: 'Buyer', ico: 'Company ID', account: 'Bank account', size: 'Size', pcs: 'pcs', total: 'Total',
+    seller: 'Seller', name: 'Full name', id: 'ID card or passport number', address: 'Address (street, city, postcode, country)',
+    sellerAccount: 'Bank account (IBAN)', email: 'E-mail', phone: 'Phone',
+    confirms: 'By signing, the seller confirms', signHint: 'Sign with your finger in the box', clear: 'Clear signature',
+    consent: 'I agree with the purchase contract and sell the goods listed for the price stated.', submit: 'Sign the contract', signing: 'Signing…',
+    privacy: 'Your details are used only for this contract and the buyer\'s accounting.', noSig: 'Signature is missing.', noConsent: 'Please confirm that you agree with the contract.',
+    done: 'Signed, thank you!', doneText: (n, acc) => `Purchase contract ${n} is concluded. We will send the money to ${acc}.`,
+    offline: 'Could not connect, please try again.', invalid: 'This link is not valid.', loadFail: 'The contract could not be loaded.', loadHint: 'Check your connection and try again.',
+  },
+};
+let T = TEXT.cs;
 
 async function call(payload) {
   // text/plain keeps it a simple cross-origin request (no preflight).
   const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(payload) });
-  return res.json().catch(() => ({ error: 'Něco se pokazilo, zkus to prosím znovu.' }));
+  return res.json().catch(() => ({ error: 'Něco se pokazilo, zkus to prosím znovu. / Something went wrong, please try again.' }));
 }
 const message = (title, text = '') => { app.innerHTML = `<div class="card center"><h1 style="font-size:1.125rem">${esc(title)}</h1>${text ? `<p class="muted">${esc(text)}</p>` : ''}</div>`; };
 
@@ -60,40 +84,41 @@ function render(c) {
   const pieces = c.items.reduce((s, i) => s + (i.quantity || 0), 0);
   app.innerHTML = `
     <div>
-      <div class="eyebrow">Kupní smlouva ${esc(c.number)}</div>
-      <h1>Výkup zboží</h1>
+      <div class="eyebrow">${T.title} ${esc(c.number)}</div>
+      <h1>${T.heading}</h1>
     </div>
     <div class="card">
-      <b>Kupující</b>
+      <b>${T.buyer}</b>
       <div style="margin-top:.4rem">${esc(c.buyer.name)}</div>
-      <div class="muted">IČO ${esc(c.buyer.ico)}</div>
+      <div class="muted">${T.ico} ${esc(c.buyer.ico)}</div>
       <div class="muted">${esc(c.buyer.street || '')}</div>
-      <div class="muted">${esc(c.buyer.city || c.buyer.address)}</div>
+      <div class="muted">${esc(c.buyer.city || c.buyer.address)}${c.lang === 'en' ? ', Czech Republic' : ''}</div>
+      ${c.buyer.account ? `<div class="muted">${T.account} ${esc(c.buyer.account)}</div>` : ''}
     </div>
     <div class="card">
-      ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">Velikost ${esc(i.size || '—')} · ${esc(i.quantity)} ks</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
-      <div class="total"><span class="muted">Celkem ${pieces} ks</span><b>${czk(c.total)}</b></div>
+      ${c.items.map((i) => `<div class="item"><div class="name">${esc(i.name)}<div class="muted">${T.size} ${esc(i.size || '—')} · ${esc(i.quantity)} ${T.pcs}</div></div><div style="font-weight:500;white-space:nowrap">${czk(i.price)}</div></div>`).join('')}
+      <div class="total"><span class="muted">${T.total} ${pieces} ${T.pcs}</span><b>${czk(c.total)}</b></div>
     </div>
     <form id="f" novalidate>
       <div class="card">
-        <b>Prodávající</b>
-        <input type="text" name="name" placeholder="Jméno a příjmení" autocomplete="name">
-        <input type="text" name="id_number" placeholder="Číslo občanky nebo pasu">
-        <input type="text" name="address" placeholder="Adresa (ulice, město, PSČ)" autocomplete="street-address">
-        <input type="text" name="account" placeholder="Číslo účtu (123456789/0800 nebo IBAN)">
-        <input type="email" name="email" placeholder="E-mail" autocomplete="email">
-        <input type="tel" name="phone" placeholder="Telefon" autocomplete="tel">
+        <b>${T.seller}</b>
+        <input type="text" name="name" placeholder="${T.name}" autocomplete="name">
+        <input type="text" name="id_number" placeholder="${T.id}">
+        <input type="text" name="address" placeholder="${T.address}" autocomplete="street-address">
+        <input type="text" name="account" placeholder="${T.sellerAccount}">
+        <input type="email" name="email" placeholder="${T.email}" autocomplete="email">
+        <input type="tel" name="phone" placeholder="${T.phone}" autocomplete="tel">
       </div>
       <div class="card">
-        <b>Prodávající svým podpisem potvrzuje</b>
+        <b>${T.confirms}</b>
         <ul>${c.declarations.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
         <canvas id="sig"></canvas>
-        <div class="row"><span>Podepiš se prstem do rámečku</span><button type="button" id="clear">Smazat podpis</button></div>
-        <label class="consent"><input type="checkbox" id="consent"><span>Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.</span></label>
+        <div class="row"><span>${T.signHint}</span><button type="button" id="clear">${T.clear}</button></div>
+        <label class="consent"><input type="checkbox" id="consent"><span>${T.consent}</span></label>
       </div>
       <div id="err" class="err hidden"></div>
-      <button class="submit" id="go" type="submit">Podepsat smlouvu</button>
-      <p class="muted center" style="font-size:.75rem">Údaje slouží jen pro tuto smlouvu a účetnictví kupujícího.</p>
+      <button class="submit" id="go" type="submit">${T.submit}</button>
+      <p class="muted center" style="font-size:.75rem">${T.privacy}</p>
     </form>`;
 
   // Signature pad
@@ -117,27 +142,28 @@ function render(c) {
     showErr('');
     const form = new FormData(e.target);
     const seller = Object.fromEntries(['name', 'id_number', 'address', 'account', 'email', 'phone'].map((k) => [k, String(form.get(k) || '')]));
-    if (ink < 15) return showErr('Chybí podpis.');
-    if (!document.getElementById('consent').checked) return showErr('Potvrď souhlas se smlouvou.');
+    if (ink < 15) return showErr(T.noSig);
+    if (!document.getElementById('consent').checked) return showErr(T.noConsent);
     const btn = document.getElementById('go');
-    btn.disabled = true; btn.textContent = 'Podepisuji…';
+    btn.disabled = true; btn.textContent = T.signing;
     try {
       const res = await call({ action: 'sign', token, seller, signature: canvas.toDataURL('image/png'), consent: true });
       if (res.error) { showErr(res.error); return; }
-      app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">Podepsáno, díky!</h1><p class="muted">Kupní smlouva ${esc(c.number)} je uzavřená. Peníze ti pošleme na účet ${esc(seller.account)}.</p></div>`;
-    } catch { showErr('Nepodařilo se spojit, zkus to prosím znovu.'); }
-    finally { btn.disabled = false; btn.textContent = 'Podepsat smlouvu'; }
+      app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">${T.done}</h1><p class="muted">${esc(T.doneText(c.number, seller.account))}</p></div>`;
+    } catch { showErr(T.offline); }
+    finally { btn.disabled = false; btn.textContent = T.submit; }
   };
 }
 
 (async () => {
-  if (!/^[a-f0-9]{40,64}$/.test(token)) return message('Odkaz neplatí.');
+  if (!/^[a-f0-9]{40,64}$/.test(token)) return message(`${TEXT.cs.invalid} / ${TEXT.en.invalid}`);
   try {
     const r = await call({ action: 'get', token });
-    if (!r.contract) return message(r.error || 'Odkaz neplatí.');
+    if (r.contract?.lang === 'en') { T = TEXT.en; document.documentElement.lang = 'en'; document.title = 'Purchase contract · F&V Kicks'; }
+    if (!r.contract) return message(r.error || `${TEXT.cs.invalid} / ${TEXT.en.invalid}`);
     if (r.error) return message(r.error);
     render(r.contract);
-  } catch { message('Nepodařilo se načíst smlouvu.', 'Zkontroluj připojení a zkus to znovu.'); }
+  } catch { message(`${TEXT.cs.loadFail} / ${TEXT.en.loadFail}`); }
 })();
 </script>
 </body>
