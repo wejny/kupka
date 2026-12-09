@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Úkoly · F&amp;V Kicks</title>
+<style>
+  :root { --bg:#f4f4f5; --card:#fff; --ink:#18181b; --muted:#71717a; --line:#e4e4e7; --accent:#0f766e; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:44rem; margin:0 auto; padding:1.5rem 1rem 3rem; }
+  h1 { font-size:1.5rem; margin:0 0 .25rem; }
+  h2 { font-size:1rem; margin:1.75rem 0 .5rem; color:var(--muted); font-weight:600; }
+  .muted { color:var(--muted); font-size:.875rem; }
+  .card { background:var(--card); border-radius:1rem; padding:1rem; margin-top:.75rem; }
+  .top { display:flex; gap:.5rem; flex-wrap:wrap; align-items:baseline; justify-content:space-between; }
+  .title { font-weight:600; }
+  .chips { display:flex; gap:.375rem; flex-wrap:wrap; margin-top:.375rem; }
+  .chip { font-size:.75rem; background:#f4f4f5; border-radius:999px; padding:.125rem .5rem; color:#3f3f46; }
+  .chip.late { background:#fee2e2; color:#991b1b; }
+  .brief { white-space:pre-wrap; font-size:.9375rem; margin:.75rem 0 0; color:#27272a; }
+  input, textarea { width:100%; border:1px solid #d4d4d8; border-radius:.6rem; padding:.55rem .7rem; font:inherit; font-size:.9375rem; margin-top:.5rem; background:#fff; color:var(--ink); }
+  .actions { display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.75rem; }
+  button { border:0; border-radius:.6rem; padding:.6rem .9rem; font:600 .9375rem system-ui,sans-serif; cursor:pointer; background:#e4e4e7; color:var(--ink); }
+  button.primary { background:var(--ink); color:#fff; }
+  button:disabled { opacity:.6; }
+  .status { font-size:.75rem; font-weight:600; }
+  .status.ke_kontrole { color:var(--warn); } .status.hotovo { color:var(--accent); }
+  .msg { font-size:.8125rem; margin-top:.5rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<main id="app"><p class="muted" style="padding-top:4rem;text-align:center">Načítám…</p></main>
+<script>
+// Team task page for F&V Kicks marketing. Static, no data of its own: it reads
+// and updates only the team's tasks by the secret code in the link (#code).
+{
+const API = 'https://kicks-vault-base.base44.app/functions/marketingTeam';
+const token = location.hash.slice(1).trim();
+const app = document.getElementById('app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KIND = { video: 'Video', foto: 'Foto', banner: 'Banner', post: 'Post', newsletter: 'Newsletter', blog: 'Blog', reklama: 'Reklama', jine: 'Jiné' };
+const STATUS = { todo: 'K udělání', rozpracovano: 'Rozpracováno', ke_kontrole: 'Čeká na kontrolu', hotovo: 'Schváleno' };
+const today = new Date().toLocaleDateString('en-CA');
+const fmt = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' }) : '');
+let tasks = [];
+
+async function call(payload) {
+  const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ token, ...payload }) });
+  return res.json().catch(() => ({ error: 'Něco se pokazilo, zkus to znovu.' }));
+}
+const card = (t) => {
+  const late = t.status !== 'hotovo' && t.status !== 'ke_kontrole' && t.due_date && t.due_date < today;
+  const open = t.status === 'todo' || t.status === 'rozpracovano';
+  return `<div class="card" data-id="${esc(t.id)}">
+    <div class="top"><span class="title">${esc(t.title)}</span><span class="status ${esc(t.status)}">${esc(STATUS[t.status] || t.status)}</span></div>
+    <div class="chips">
+      <span class="chip">${esc(KIND[t.kind] || t.kind)}</span>${t.channel ? `<span class="chip">${esc(t.channel)}</span>` : ''}
+      ${t.due_date ? `<span class="chip ${late ? 'late' : ''}">hotovo do ${esc(fmt(t.due_date))}</span>` : ''}
+      ${t.publish_date ? `<span class="chip">vyjde ${esc(fmt(t.publish_date))}</span>` : ''}
+      ${t.event ? `<span class="chip">${esc(t.event)}</span>` : ''}
+    </div>
+    ${t.brief ? `<p class="brief">${esc(t.brief)}</p>` : ''}
+    ${open ? `<input name="url" type="url" placeholder="Odkaz na hotovou věc (Drive, post…)" value="${esc(t.result_url)}">
+      <textarea name="note" rows="2" placeholder="Poznámka pro Viléma (nepovinné)">${esc(t.team_note)}</textarea>
+      <div class="actions">
+        ${t.status === 'todo' ? '<button data-act="rozpracovano">Začínám</button>' : ''}
+        <button class="primary" data-act="ke_kontrole">Hotovo, poslat ke kontrole</button>
+      </div>` : (t.result_url ? `<p class="msg"><a href="${esc(t.result_url)}" target="_blank" rel="noopener noreferrer">${esc(t.result_url)}</a></p>` : '')}
+    <div class="msg" data-msg></div>
+  </div>`;
+};
+function render() {
+  const now = tasks.filter((t) => t.status === 'todo' || t.status === 'rozpracovano').sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')));
+  const review = tasks.filter((t) => t.status === 'ke_kontrole');
+  const done = tasks.filter((t) => t.status === 'hotovo');
+  app.innerHTML = `<h1>Úkoly</h1><p class="muted">Marketing F&amp;V Kicks. Hotovou věc pošli ke kontrole s odkazem, Vilém ji schválí.</p>
+    <h2>Na čem dělat (${now.length})</h2>${now.map(card).join('') || '<p class="muted">Teď nic, všechno hotové.</p>'}
+    ${review.length ? `<h2>Čeká na kontrolu (${review.length})</h2>${review.map(card).join('')}` : ''}
+    ${done.length ? `<h2>Schváleno za 14 dní (${done.length})</h2>${done.map(card).join('')}` : ''}`;
+}
+app.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn) return;
+  const el = btn.closest('[data-id]');
+  const id = el.dataset.id;
+  const msg = el.querySelector('[data-msg]');
+  const url = el.querySelector('input[name=url]')?.value.trim() || '';
+  if (btn.dataset.act === 'ke_kontrole' && !url) { msg.textContent = 'Přidej odkaz na hotovou věc.'; return; }
+  btn.disabled = true;
+  const r = await call({ action: 'update', id, status: btn.dataset.act, result_url: url, team_note: el.querySelector('textarea[name=note]')?.value || '' });
+  if (r.error) { msg.textContent = r.error; btn.disabled = false; return; }
+  tasks = tasks.map((t) => (t.id === id ? r.task : t));
+  render();
+});
+(async () => {
+  if (!/^[a-f0-9]{40,64}$/.test(token)) { app.innerHTML = '<div class="card">Odkaz neplatí.</div>'; return; }
+  try {
+    const r = await call({ action: 'get' });
+    if (r.error) { app.innerHTML = `<div class="card">${esc(r.error)}</div>`; return; }
+    tasks = r.tasks || [];
+    render();
+  } catch { app.innerHTML = '<div class="card">Nepodařilo se načíst úkoly. Zkus to znovu.</div>'; }
+})();
+}
+</script>
+</body>
+</html>
