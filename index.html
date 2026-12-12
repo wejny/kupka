@@ -59,6 +59,8 @@ const TEXT = {
     consent: 'Souhlasím s obsahem kupní smlouvy a prodávám uvedené zboží za uvedenou cenu.', submit: 'Podepsat smlouvu', signing: 'Podepisuji…',
     privacy: 'Údaje slouží jen pro tuto smlouvu a účetnictví kupujícího.', noSig: 'Chybí podpis.', noConsent: 'Potvrď souhlas se smlouvou.',
     done: 'Podepsáno, díky!', doneText: (n, acc) => `Kupní smlouva ${n} je uzavřená. Peníze ti pošleme na účet ${acc}.`,
+    pdf: 'Stáhnout smlouvu (PDF)', pdfLoading: 'Připravuji PDF…', pdfHint: (d) => `Ulož si kopii. Přes tento odkaz ji můžeš stáhnout do ${d} dní od podpisu.`,
+    signedTitle: (n) => `Kupní smlouva ${n} je podepsaná`, signedOn: (d) => `Podepsáno ${d}.`,
     offline: 'Nepodařilo se spojit, zkus to prosím znovu.', invalid: 'Odkaz neplatí.', loadFail: 'Nepodařilo se načíst smlouvu.', loadHint: 'Zkontroluj připojení a zkus to znovu.',
   },
   en: {
@@ -69,6 +71,8 @@ const TEXT = {
     consent: 'I agree with the purchase contract and sell the goods listed for the price stated.', submit: 'Sign the contract', signing: 'Signing…',
     privacy: 'Your details are used only for this contract and the buyer\'s accounting.', noSig: 'Signature is missing.', noConsent: 'Please confirm that you agree with the contract.',
     done: 'Signed, thank you!', doneText: (n, acc) => `Purchase contract ${n} is concluded. We will send the money to ${acc}.`,
+    pdf: 'Download the contract (PDF)', pdfLoading: 'Preparing the PDF…', pdfHint: (d) => `Save a copy. You can download it from this link for up to ${d} days after signing.`,
+    signedTitle: (n) => `Purchase contract ${n} is signed`, signedOn: (d) => `Signed on ${d}.`,
     offline: 'Could not connect, please try again.', invalid: 'This link is not valid.', loadFail: 'The contract could not be loaded.', loadHint: 'Check your connection and try again.',
   },
 };
@@ -78,6 +82,31 @@ async function call(payload) {
   // text/plain keeps it a simple cross-origin request (no preflight).
   const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(payload) });
   return res.json().catch(() => ({ error: 'Něco se pokazilo, zkus to prosím znovu. / Something went wrong, please try again.' }));
+}
+const COPY_DAYS = 30;
+// The seller's copy of the signed contract: a short-lived link to the PDF.
+function pdfButton() {
+  return `<button class="submit" id="pdf" type="button" style="margin-top:1rem">${T.pdf}</button><p class="muted" style="font-size:.8125rem">${esc(T.pdfHint(COPY_DAYS))}</p><div id="pdferr" class="err hidden"></div>`;
+}
+function wirePdf() {
+  const btn = document.getElementById('pdf');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const err = document.getElementById('pdferr');
+    err.classList.add('hidden');
+    btn.disabled = true; btn.textContent = T.pdfLoading;
+    try {
+      const r = await call({ action: 'pdf', token });
+      if (r.error || !r.url) { err.textContent = r.error || T.offline; err.classList.remove('hidden'); return; }
+      location.href = r.url;
+    } catch { err.textContent = T.offline; err.classList.remove('hidden'); }
+    finally { btn.disabled = false; btn.textContent = T.pdf; }
+  };
+}
+function signedView(s) {
+  const when = new Date(s.signed_at).toLocaleDateString(T === TEXT.en ? 'en-GB' : 'cs-CZ');
+  app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">${esc(T.signedTitle(s.number))}</h1><p class="muted">${esc(T.signedOn(when))}</p>${pdfButton()}</div>`;
+  wirePdf();
 }
 const message = (title, text = '') => { app.innerHTML = `<div class="card center"><h1 style="font-size:1.125rem">${esc(title)}</h1>${text ? `<p class="muted">${esc(text)}</p>` : ''}</div>`; };
 
@@ -155,7 +184,9 @@ function render(c) {
     try {
       const res = await call({ action: 'sign', token, seller, signature: canvas.toDataURL('image/png'), consent: true, revision: c.revision ?? 0 });
       if (res.error) { showErr(res.error); return; }
-      app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">${T.done}</h1><p class="muted">${esc(T.doneText(c.number, seller.account))}</p></div>`;
+      app.innerHTML = `<div class="card center"><div class="ok">✓</div><h1 style="font-size:1.25rem">${T.done}</h1><p class="muted">${esc(T.doneText(c.number, seller.account))}</p>${pdfButton()}</div>`;
+      wirePdf();
+      return;
     } catch { showErr(T.offline); }
     finally { btn.disabled = false; btn.textContent = T.submit; }
   };
@@ -165,6 +196,10 @@ function render(c) {
   if (!/^[a-f0-9]{40,64}$/.test(token)) return message(`${TEXT.cs.invalid} / ${TEXT.en.invalid}`);
   try {
     const r = await call({ action: 'get', token });
+    if (r.signed) {
+      if (r.signed.lang === 'en') { T = TEXT.en; document.documentElement.lang = 'en'; document.title = 'Purchase contract · F&V Kicks'; }
+      return signedView(r.signed);
+    }
     if (r.contract?.lang === 'en') { T = TEXT.en; document.documentElement.lang = 'en'; document.title = 'Purchase contract · F&V Kicks'; }
     if (r.contract?.currency === 'EUR') CUR = 'EUR';
     if (!r.contract) return message(r.error || `${TEXT.cs.invalid} / ${TEXT.en.invalid}`);
